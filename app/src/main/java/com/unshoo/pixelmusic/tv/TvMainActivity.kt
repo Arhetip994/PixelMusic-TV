@@ -134,6 +134,25 @@ class TvMainActivity : ComponentActivity() {
                 "NEXT" -> playerViewModel.nextSong()
                 "PREV", "PREVIOUS" -> playerViewModel.previousSong()
                 "SEEK" -> cmd.value.toLongOrNull()?.let { playerViewModel.seekTo(it) }
+                "PLAY_QUERY", "TRANSFER", "SEARCH" -> {
+                    val query = cmd.value.trim()
+                    if (query.isNotEmpty()) {
+                        lifecycleScope.launch {
+                            try {
+                                val results = innerTubeParser.searchSongs(query)
+                                val firstTrack = results.firstOrNull()
+                                if (firstTrack != null) {
+                                    val playable = innerTubeParser.resolvePlayableSong(firstTrack)
+                                    if (playable != null) {
+                                        playerViewModel.playSongs(listOf(playable), playable)
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                android.util.Log.e("TvMainActivity", "Failed to play remote track: $query", e)
+                            }
+                        }
+                    }
+                }
             }
         }
 
