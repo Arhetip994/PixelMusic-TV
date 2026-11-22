@@ -36,8 +36,10 @@ import com.unshoo.pixelmusic.utils.AppLocaleManager
 import com.unshoo.pixelmusic.utils.LogUtils
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @OptIn(UnstableApi::class)
@@ -166,6 +168,23 @@ class TvMainActivity : ComponentActivity() {
                         currentPositionMs = playerViewModel.currentPlaybackPosition.value,
                         totalDurationMs = state.totalDuration
                     )
+                }
+            }
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    val state = playerViewModel.stablePlayerState.value
+                    if (state.isPlaying && state.currentSong != null) {
+                        connectManager.syncPlayback(
+                            song = state.currentSong,
+                            isPlaying = true,
+                            currentPositionMs = playerViewModel.currentPlaybackPosition.value,
+                            totalDurationMs = state.totalDuration
+                        )
+                    }
+                    delay(1000)
                 }
             }
         }
