@@ -218,6 +218,7 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(this, com.unshoo.pixelmusic.tv.TvMainActivity::class.java).apply {
                 data = intent.data
                 intent.extras?.let { putExtras(it) }
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             })
             finish()
             return
@@ -241,6 +242,32 @@ class MainActivity : ComponentActivity() {
                     }
                 } finally {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+            }
+        }
+
+        // Initialize PixelMusic Connect (Rust-powered Wi-Fi Connect)
+        val connectManager = com.unshoo.pixelmusic.data.service.connect.ConnectManager.instance
+        connectManager.startHost("PixelMusic (${Build.MODEL ?: "Phone"})")
+        connectManager.onRemoteCommandReceived = { cmd ->
+            when (cmd.action.uppercase()) {
+                "PLAY" -> if (!playerViewModel.stablePlayerState.value.isPlaying) playerViewModel.playPause()
+                "PAUSE" -> if (playerViewModel.stablePlayerState.value.isPlaying) playerViewModel.playPause()
+                "NEXT" -> playerViewModel.nextSong()
+                "PREV", "PREVIOUS" -> playerViewModel.previousSong()
+                "SEEK" -> cmd.value.toLongOrNull()?.let { playerViewModel.seekTo(it) }
+            }
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                playerViewModel.stablePlayerState.collect { state ->
+                    connectManager.syncPlayback(
+                        song = state.currentSong,
+                        isPlaying = state.isPlaying,
+                        currentPositionMs = playerViewModel.currentPlaybackPosition.value,
+                        totalDurationMs = state.totalDuration
+                    )
                 }
             }
         }
@@ -1113,6 +1140,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        com.unshoo.pixelmusic.data.service.connect.ConnectManager.instance.stopHost()
     }
 
 

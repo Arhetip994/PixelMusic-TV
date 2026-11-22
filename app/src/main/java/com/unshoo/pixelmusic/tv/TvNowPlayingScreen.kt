@@ -123,6 +123,7 @@ fun TvNowPlayingScreen(
     var showQueueTab by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showTrackInfoDialog by remember { mutableStateOf(false) }
+    var showConnectDialog by remember { mutableStateOf(false) }
     var isAmbientMode by remember { mutableStateOf(false) }
     val activeTimerDisplay by playerViewModel.activeTimerValueDisplay.collectAsStateWithLifecycle()
     val isEndOfTrackActive by playerViewModel.isEndOfTrackTimerActive.collectAsStateWithLifecycle()
@@ -132,8 +133,9 @@ fun TvNowPlayingScreen(
     val maxVolume = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
     var currentVolume by remember { mutableStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)) }
 
-    BackHandler(enabled = showSleepTimerDialog || showTrackInfoDialog || isFullscreenLyrics || isAmbientMode) {
-        if (showSleepTimerDialog) showSleepTimerDialog = false
+    BackHandler(enabled = showConnectDialog || showSleepTimerDialog || showTrackInfoDialog || isFullscreenLyrics || isAmbientMode) {
+        if (showConnectDialog) showConnectDialog = false
+        else if (showSleepTimerDialog) showSleepTimerDialog = false
         else if (showTrackInfoDialog) showTrackInfoDialog = false
         else if (isFullscreenLyrics) onToggleFullscreenLyrics(false)
         else if (isAmbientMode) isAmbientMode = false
@@ -517,6 +519,15 @@ fun TvNowPlayingScreen(
                             size = 36.dp,
                             iconSize = 18.dp,
                             onClick = { isAmbientMode = true }
+                        )
+
+                        TvIconButton(
+                            iconRes = R.drawable.rounded_devices_24,
+                            contentDescription = "PixelMusic Connect",
+                            size = 36.dp,
+                            iconSize = 18.dp,
+                            isActive = showConnectDialog,
+                            onClick = { showConnectDialog = true }
                         )
 
                         TvIconButton(
@@ -907,6 +918,13 @@ fun TvNowPlayingScreen(
                     }
                 }
             }
+        }
+
+        // PixelMusic Connect Dialog Overlay
+        if (showConnectDialog) {
+            TvConnectDialog(
+                onDismiss = { showConnectDialog = false }
+            )
         }
 
         // Fullscreen Karaoke Mode Overlay

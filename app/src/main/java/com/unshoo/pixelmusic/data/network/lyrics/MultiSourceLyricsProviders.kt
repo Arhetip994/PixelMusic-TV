@@ -311,6 +311,11 @@ class MultiSourceLyricsProviders @Inject constructor(
         artist: String,
         targetDurationSec: Double
     ): ExternalLyricsResult? = withContext(Dispatchers.IO) {
+        val cleanTitle = title.trim()
+            .replace(Regex("""(?ui)\s*[\(\[][^\)\]]*?(official\s*(music\s*)?video|video|lyrics?|visualizer|audio|hd|hq|4k|mv|клип|премьера|караоке|текст\s*песни|минус(овка)?|инструментал|кавер|cover|karaoke|prod|feat|ft)[^\)\]]*?[\)\]]"""), "")
+            .replace(Regex("""(?ui)\s*[|/•–—]\s*(текст\s*песни|караоке|lyrics?|клип|премьера|official\s*(music\s*)?video|audio|разбор|кавер|cover|минус(овка)?|инструментал).*$"""), "")
+            .replace(Regex("""\s*[|/•]\s*.*$"""), "")
+            .trim()
         val cleanArtist = if (artist.isNotBlank() && !artist.equals("YouTube Music", ignoreCase = true)) {
             artist.split(',', '&', '/', ';').firstOrNull()?.trim() ?: artist
         } else ""
@@ -318,7 +323,7 @@ class MultiSourceLyricsProviders @Inject constructor(
         // 1. Try exact get if artist is present
         if (cleanArtist.isNotBlank()) {
             try {
-                val encT = URLEncoder.encode(title, "UTF-8")
+                val encT = URLEncoder.encode(cleanTitle, "UTF-8")
                 val encA = URLEncoder.encode(cleanArtist, "UTF-8")
                 val getUrl = "https://lrclib.net/api/get?track_name=$encT&artist_name=$encA"
                 val getReq = Request.Builder()
@@ -348,7 +353,7 @@ class MultiSourceLyricsProviders @Inject constructor(
             }
         }
 
-        val query = if (cleanArtist.isNotBlank()) "$cleanArtist $title" else title
+        val query = if (cleanArtist.isNotBlank()) "$cleanArtist $cleanTitle" else cleanTitle
         val encodedQuery = URLEncoder.encode(query, "UTF-8")
         val searchUrl = "https://lrclib.net/api/search?q=$encodedQuery"
 

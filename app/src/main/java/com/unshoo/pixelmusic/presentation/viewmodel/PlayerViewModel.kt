@@ -1,4 +1,4 @@
-﻿package com.unshoo.pixelmusic.presentation.viewmodel
+package com.unshoo.pixelmusic.presentation.viewmodel
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -279,7 +279,8 @@ class PlayerViewModel @Inject constructor(
     val multiSelectionStateHolder: MultiSelectionStateHolder,
     val playlistSelectionStateHolder: PlaylistSelectionStateHolder,
     private val sessionToken: SessionToken,
-    private val mediaControllerFactory: com.unshoo.pixelmusic.data.media.MediaControllerFactory
+    private val mediaControllerFactory: com.unshoo.pixelmusic.data.media.MediaControllerFactory,
+    private val studioArtworkResolver: com.unshoo.pixelmusic.data.network.artwork.StudioArtworkResolver
 ) : ViewModel() {
 
     private val _playerUiState = MutableStateFlow(PlayerUiState())
@@ -2629,6 +2630,32 @@ class PlayerViewModel @Inject constructor(
                                 val currentUri = playbackStateHolder.stablePlayerState.value.currentSong?.albumArtUriString
                                 themeStateHolder.extractAndGenerateColorScheme(uri, currentUri)
                             }
+
+                            val artUri = currentSongValue.albumArtUriString
+                            val isYouTubeThumb = artUri != null && (artUri.contains("ytimg.com") || artUri.contains("img.youtube.com"))
+                            if (artUri.isNullOrBlank() || isYouTubeThumb) {
+                                viewModelScope.launch(Dispatchers.IO) {
+                                    try {
+                                        val studioArt = studioArtworkResolver.resolveStudioArtwork(
+                                            title = currentSongValue.title,
+                                            artist = currentSongValue.displayArtist,
+                                            fallbackUrl = artUri
+                                        )
+                                        if (studioArt.isNotBlank() && studioArt != artUri) {
+                                            val updated = currentSongValue.copy(albumArtUriString = studioArt)
+                                            withContext(Dispatchers.Main) {
+                                                if (playbackStateHolder.stablePlayerState.value.currentSong?.id == currentSongValue.id) {
+                                                    playbackStateHolder.updateStablePlayerState { it.copy(currentSong = updated) }
+                                                    themeStateHolder.extractAndGenerateColorScheme(studioArt.toUri(), artUri)
+                                                }
+                                            }
+                                        }
+                                    } catch (e: Exception) {
+                                        Timber.w(e, "Failed to resolve studio artwork for ${currentSongValue.title}")
+                                    }
+                                }
+                            }
+
                             loadLyricsForCurrentSong()
                         }
                     } ?: run {

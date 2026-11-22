@@ -115,8 +115,11 @@ class StudioArtworkResolver @Inject constructor(
                         val trackMatches = normCleanT.isEmpty() || normCandT.contains(normCleanT) || normCleanT.contains(normCandT)
                         if (trackMatches) {
                             val coverUri = item.get("coverUri")?.asString
+                                ?: item.getAsJsonArray("albums")?.firstOrNull()?.asJsonObject?.get("coverUri")?.asString
+                                ?: item.get("ogImage")?.asString
                             if (!coverUri.isNullOrBlank()) {
-                                val highRes = "https://" + coverUri.replace("%%", "1000x1000")
+                                val highRes = if (coverUri.startsWith("http")) coverUri.replace("%%", "1000x1000")
+                                else "https://" + coverUri.replace("%%", "1000x1000")
                                 cache[cacheKey] = highRes
                                 Timber.i("[$TAG] Resolved Yandex Music 1000x1000 studio artwork for '$cleanT' by '$cleanA': $highRes")
                                 return@withContext highRes
@@ -169,9 +172,18 @@ class StudioArtworkResolver @Inject constructor(
         fallbackUrl.orEmpty()
     }
 
-    private fun cleanSearchTerm(str: String): String =
-        str.replace(Regex("""\s*[\(\[][^\)\]]*\b(official|video|audio|lyrics?|visuali[sz]er|hd|hq|4k|mv|feat|ft|prod|clip|клип|премьера|караоке|текст\s*песни|минус(овка)?|инструментал|кавер|cover)\b[^\)\]]*[\)\]]""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\s*[-–—+|/]\s*(remix|rmx|sped\s*up|speed\s*up|slowed|reverb|nightcore|karaoke|караоке|instrumental|инструментал|текст\s*песни|минус(овка)?|кавер|cover).*$""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\s*[|/•–—]\s*(текст\s*песни|караоке|lyrics?|клип|премьера|audio|разбор).*$""", RegexOption.IGNORE_CASE), "")
+    fun cleanSearchTerm(str: String): String {
+        var s = str.replace(Regex("""(?ui)\s*[\(\[][^\)\]]*?(official|music|video|audio|lyrics?|visuali[sz]er|remaster(ed)?|hd|hq|4k|mv|feat|ft|prod|clip|клип|премьера|караоке|текст\s*песни|минус(овка)?|инструментал|кавер|cover|karaoke)[^\)\]]*?[\)\]]"""), "")
+            .replace(Regex("""(?ui)\s*[-–—+|/]\s*(remix|rmx|sped\s*up|speed\s*up|slowed|reverb|nightcore|karaoke|караоке|instrumental|инструментал|текст\s*песни|минус(овка)?|кавер|cover|разбор).*$"""), "")
+            .replace(Regex("""(?ui)\s*[|/•–—]\s*(текст\s*песни|караоке|lyrics?|клип|премьера|audio|разбор).*$"""), "")
+            .replace(Regex("""\s*[|/•]\s*.*$"""), "")
             .trim()
+        val delims = listOf(" - ", " — ", " – ")
+        val delim = delims.firstOrNull { s.contains(it) }
+        if (delim != null) {
+            val parts = s.split(delim, limit = 2)
+            s = parts[1].trim()
+        }
+        return s.trim()
+    }
 }

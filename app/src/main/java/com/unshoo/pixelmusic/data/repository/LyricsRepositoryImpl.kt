@@ -440,19 +440,27 @@ class LyricsRepositoryImpl @Inject constructor(
         updateLastApiCall("lrclib", System.currentTimeMillis())
 
         try {
-            val rawArtist = song.displayArtist.trim().replace(Regex("\\(.*?\\)"), "")
-                .replace(Regex("""\bweekend\b""", RegexOption.IGNORE_CASE), "Weeknd")
-                .replace(Regex("""\bplayboy\s*carti\b""", RegexOption.IGNORE_CASE), "Playboi Carti")
+            val rawArtist = song.displayArtist.trim()
+                .replace(Regex("""(?ui)\bweekend\b"""), "Weeknd")
+                .replace(Regex("""(?ui)\bthe\s*weedkn\b"""), "The Weeknd")
+                .replace(Regex("""(?ui)\bplayboy\s*carti\b"""), "Playboi Carti")
                 .trim()
-            val rawTitle = song.title.trim().replace(Regex("\\(.*?\\)"), "")
-                .replace(Regex("""\btimless\b""", RegexOption.IGNORE_CASE), "Timeless")
+            val rawTitle = song.title.trim()
+                .replace(Regex("""(?ui)\s*[\(\[][^\)\]]*?(official\s*(music\s*)?video|video|lyrics?|visualizer|audio|hd|hq|4k|mv|клип|премьера|караоке|текст\s*песни|минус(овка)?|инструментал|кавер|cover|karaoke|prod|feat|ft)[^\)\]]*?[\)\]]"""), "")
+                .replace(Regex("""(?ui)\s*[|/•–—]\s*(текст\s*песни|караоке|lyrics?|клип|премьера|official\s*(music\s*)?video|audio|разбор|кавер|cover|минус(овка)?|инструментал).*$"""), "")
+                .replace(Regex("""\s*[|/•]\s*.*$"""), "")
+                .replace(Regex("""(?ui)\btimless\b"""), "Timeless")
                 .trim()
 
             var cleanArtist = rawArtist
             var cleanTitle = rawTitle
 
-            if (rawTitle.contains(" - ") || rawTitle.contains(" — ")) {
-                val delim = if (rawTitle.contains(" - ")) " - " else " — "
+            if (rawTitle.contains(" - ") || rawTitle.contains(" — ") || rawTitle.contains(" – ")) {
+                val delim = when {
+                    rawTitle.contains(" - ") -> " - "
+                    rawTitle.contains(" — ") -> " — "
+                    else -> " – "
+                }
                 val parts = rawTitle.split(delim, limit = 2)
                 cleanArtist = parts[0].trim()
                 cleanTitle = parts[1].trim()
@@ -1723,10 +1731,8 @@ class LyricsRepositoryImpl @Inject constructor(
 
     private fun cleanTitleSmart(title: String): String {
         var cleaned = title.replace(Regex("^[\\d\\s.\\-]+"), "")
-        
-        val splitRegex = Regex("[-()]")
+        val splitRegex = Regex("""(?ui)[|\-–—()/•]""")
         cleaned = cleaned.split(splitRegex).firstOrNull() ?: cleaned
-        
         return cleaned.trim()
     }
 }

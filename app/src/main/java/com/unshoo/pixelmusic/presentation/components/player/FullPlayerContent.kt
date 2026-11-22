@@ -1,4 +1,4 @@
-﻿package com.unshoo.pixelmusic.presentation.components.player
+package com.unshoo.pixelmusic.presentation.components.player
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -237,6 +237,7 @@ fun FullPlayerContent(
     var showLyricsSheet by remember { mutableStateOf(false) }
     var showArtistPicker by rememberSaveable { mutableStateOf(false) }
     var showSaveBookmarkDialog by rememberSaveable { mutableStateOf(false) }
+    var showConnectBottomSheet by rememberSaveable { mutableStateOf(false) }
     val bookmarksViewModel: AudioBookmarksViewModel = hiltViewModel()
     
     val lyricsSearchUiState by playerViewModel.lyricsSearchUiState.collectAsStateWithLifecycle()
@@ -379,6 +380,12 @@ fun FullPlayerContent(
                 onDismiss = { showSaveBookmarkDialog = false }
             )
         }
+    }
+
+    if (showConnectBottomSheet) {
+        ConnectBottomSheet(
+            onDismissRequest = { showConnectBottomSheet = false }
+        )
     }
 
     LaunchedEffect(lyricsSearchUiState) {
@@ -755,6 +762,21 @@ fun FullPlayerContent(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(playerOnAccentColor.copy(alpha = 0.7f))
+                                    .clickable { showConnectBottomSheet = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.rounded_devices_24),
+                                    contentDescription = "PixelMusic Connect",
+                                    tint = playerAccentColor,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)

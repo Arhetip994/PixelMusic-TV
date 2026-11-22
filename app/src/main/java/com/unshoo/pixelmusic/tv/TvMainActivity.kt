@@ -124,6 +124,33 @@ class TvMainActivity : ComponentActivity() {
             }
         }
 
+        // Initialize PixelMusic Connect (Rust-powered Wi-Fi Connect host)
+        val connectManager = com.unshoo.pixelmusic.data.service.connect.ConnectManager.instance
+        connectManager.startHost("PixelMusic TV (${Build.MODEL ?: "Android TV"})")
+        connectManager.onRemoteCommandReceived = { cmd ->
+            when (cmd.action.uppercase()) {
+                "PLAY" -> if (!playerViewModel.stablePlayerState.value.isPlaying) playerViewModel.playPause()
+                "PAUSE" -> if (playerViewModel.stablePlayerState.value.isPlaying) playerViewModel.playPause()
+                "NEXT" -> playerViewModel.nextSong()
+                "PREV", "PREVIOUS" -> playerViewModel.previousSong()
+                "SEEK" -> cmd.value.toLongOrNull()?.let { playerViewModel.seekTo(it) }
+            }
+        }
+
+        // Sync player state with Connect
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                playerViewModel.stablePlayerState.collect { state ->
+                    connectManager.syncPlayback(
+                        song = state.currentSong,
+                        isPlaying = state.isPlaying,
+                        currentPositionMs = playerViewModel.currentPlaybackPosition.value,
+                        totalDurationMs = state.totalDuration
+                    )
+                }
+            }
+        }
+
         setContent {
             // TV UI is always in high-contrast dark theme to prevent OLED burn-in and room glare
             PixelPlayerTheme(darkTheme = true) {
@@ -213,5 +240,10 @@ class TvMainActivity : ComponentActivity() {
             }
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        com.unshoo.pixelmusic.data.service.connect.ConnectManager.instance.stopHost()
     }
 }

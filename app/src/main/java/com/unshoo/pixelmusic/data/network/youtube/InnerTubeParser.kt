@@ -128,11 +128,13 @@ class InnerTubeParser @Inject constructor(
          */
         fun cleanTitleAndArtist(rawTitle: String, rawArtist: String): Pair<String, String> {
             val noiseRegex = Regex(
-                """\s*[\(\[][^\)\]]*\b(official\s*(music\s*)?video|video|lyrics?|visualizer|audio|hd|hq|4k|mv|клип|премьера|караоке|текст\s*песни|минус(овка)?|инструментал|кавер|cover|karaoke)\b[^\)\]]*[\)\]]""",
-                RegexOption.IGNORE_CASE
+                """(?ui)\s*[\(\[][^\)\]]*?(official\s*(music\s*)?video|video|lyrics?|visualizer|audio|hd|hq|4k|mv|клип|премьера|караоке|текст\s*песни|минус(овка)?|инструментал|кавер|cover|karaoke|prod|feat|ft)[^\)\]]*?[\)\]]"""
             )
-            val pipeNoiseRegex = Regex("""\s*[|/•–—]\s*(текст\s*песни|караоке|lyrics?|клип|премьера|official\s*(music\s*)?video|audio|разбор|кавер|cover).*$""", RegexOption.IGNORE_CASE)
-            var t = rawTitle.replace(noiseRegex, "").replace(pipeNoiseRegex, "").trim()
+            val pipeNoiseRegex = Regex(
+                """(?ui)\s*[|/•–—]\s*(текст\s*песни|караоке|lyrics?|клип|премьера|official\s*(music\s*)?video|audio|разбор|кавер|cover|минус(овка)?|инструментал).*$"""
+            )
+            val barePipeRegex = Regex("""\s*[|/•]\s*.*$""")
+            var t = rawTitle.replace(noiseRegex, "").replace(pipeNoiseRegex, "").replace(barePipeRegex, "").trim()
             val a = rawArtist.trim()
 
             val delims = listOf(" - ", " — ", " – ")
@@ -156,14 +158,14 @@ class InnerTubeParser @Inject constructor(
                 var candTitle = if (isReversed) p0 else p1
 
                 // Extract feat from candTitle into artist
-                val featParenRegex = Regex("""\s*[\(\[](?:feat|ft)\.?\s+([^\)\]]+)[\)\]]""", RegexOption.IGNORE_CASE)
+                val featParenRegex = Regex("""(?ui)\s*[\(\[](?:feat|ft)\.?\s+([^\)\]]+)[\)\]]""")
                 val matchParen = featParenRegex.find(candTitle)
                 if (matchParen != null) {
                     val featured = matchParen.groupValues[1].trim()
                     candArtist = "$candArtist, $featured"
                     candTitle = candTitle.replace(featParenRegex, "").trim()
                 } else {
-                    val featBareRegex = Regex("""\s+\b(?:feat|ft)\.?\s+(.+)$""", RegexOption.IGNORE_CASE)
+                    val featBareRegex = Regex("""(?ui)\s+\b(?:feat|ft)\.?\s+(.+)$""")
                     val matchBare = featBareRegex.find(candTitle)
                     if (matchBare != null) {
                         val featured = matchBare.groupValues[1].trim()
@@ -172,10 +174,10 @@ class InnerTubeParser @Inject constructor(
                     }
                 }
 
-                candArtist = candArtist.replace(Regex("""\s+\b(?:feat|ft)\.?\s+""", RegexOption.IGNORE_CASE), ", ")
-                candArtist = candArtist.replace(Regex("""\s*[\(\[](?:feat|ft)\.?\s*([^\)\]]+)[\)\]]""", RegexOption.IGNORE_CASE), ", $1")
+                candArtist = candArtist.replace(Regex("""(?ui)\s+\b(?:feat|ft)\.?\s+"""), ", ")
+                candArtist = candArtist.replace(Regex("""(?ui)\s*[\(\[](?:feat|ft)\.?\s*([^\)\]]+)[\)\]]"""), ", $1")
                 candArtist = candArtist.replace('&', ',').replace("  ", " ").trim(' ', ',')
-                candTitle = candTitle.replace(noiseRegex, "").replace(pipeNoiseRegex, "").trim()
+                candTitle = candTitle.replace(noiseRegex, "").replace(pipeNoiseRegex, "").replace(barePipeRegex, "").trim()
 
                 return Pair(candTitle.ifBlank { rawTitle }, candArtist.ifBlank { a.ifBlank { "YouTube Music" } })
             }
@@ -193,9 +195,7 @@ class InnerTubeParser @Inject constructor(
     private val videoDurationCache = ConcurrentHashMap<String, Long>()
 
     private val CLICKBAIT_NOISE_REGEX = Regex(
-        """\b(remix|cover|karaoke|instrumental|tutorial|piano|after\s*dark|slowed|sped\s*up|reverb|8d|mashup|flp|tribute|parody|amv|bass\s*boost(ed)?)\b|""" +
-        """(?:\b|(?<=[\s\(\[_]))(караоке|кавер|минус(овка)?|инструментал|текст\s*песни|разбор|пароди(я|и)|трибьют|реакци(я|и|ю)|обзор|бэкстейдж|стрим|замедлен(но|ная|ный)?|ускорен(но|ная|ный)?)(?:\b|(?=[\s\)\]_]))""",
-        RegexOption.IGNORE_CASE
+        """(?ui)(?:\b|(?<=[\s\(\[_]))(remix|cover|karaoke|instrumental|tutorial|piano|after\s*dark|slowed|sped\s*up|reverb|8d|mashup|flp|tribute|parody|amv|bass\s*boost(ed)?|караоке|кавер|минус(овка)?|инструментал|текст\s*песни|разбор|пароди(я|и)|трибьют|реакци(я|и|ю)|обзор|бэкстейдж|стрим|замедлен(но|ная|ный)?|ускорен(но|ная|ный)?)(?:\b|(?=[\s\)\]_]))"""
     )
 
     fun extractPlaylistId(input: String): String? = extractPlaylistIdStatic(input)
@@ -1264,11 +1264,23 @@ class InnerTubeParser @Inject constructor(
 
         // 1. First priority: Studio Master Lossless FLAC via Monochrome Hi-Fi (tracks.monochrome.st)
         val monoFlac = try {
-            multiSourceAudioEngine.resolveMonochromeFlac(
+            val flac = multiSourceAudioEngine.resolveMonochromeFlac(
                 title = cleanTitle,
                 artist = cleanArtist,
                 targetDurationMs = targetDur
             )
+            if (flac != null) {
+                // Verify stream URL is accessible (not 429 Cloudflare blocked)
+                val testReq = Request.Builder()
+                    .url(flac.streamUrl)
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+                    .header("Range", "bytes=0-1024")
+                    .build()
+                val resp = client.newCall(testReq).execute()
+                val code = resp.code
+                resp.close()
+                if (code in 200..206) flac else null
+            } else null
         } catch (e: Exception) {
             Timber.w(e, "Error resolving Monochrome stream for ${track.title}")
             null

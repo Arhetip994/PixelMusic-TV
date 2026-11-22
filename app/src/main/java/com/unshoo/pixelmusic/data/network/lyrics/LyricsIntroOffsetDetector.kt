@@ -64,11 +64,11 @@ class LyricsIntroOffsetDetector @Inject constructor(
         }
 
         // Tier 2: Duration delta between playing track and studio lyrics
-        // Music videos almost always append 3.5s to 55s intro dialogue/acting before music starts.
+        // Music videos almost always append 1.2s to 60s intro dialogue/acting/silence before music starts.
         if (audioDurationMs > 0 && lyricsDurationMs > 0) {
             val deltaMs = audioDurationMs - lyricsDurationMs
             val deltaSec = deltaMs / 1000.0
-            if (deltaSec in 3.5..55.0) {
+            if (deltaSec in 1.2..60.0) {
                 Timber.tag(TAG).i(
                     "Duration-based intro offset detected: ${deltaMs}ms (audio: ${audioDurationMs}ms, studio lyrics: ${lyricsDurationMs}ms)"
                 )
