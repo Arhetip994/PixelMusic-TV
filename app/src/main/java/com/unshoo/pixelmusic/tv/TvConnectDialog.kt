@@ -19,8 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import com.unshoo.pixelmusic.data.service.connect.ConnectManager
 import com.unshoo.pixelmusic.data.service.connect.DiscoveredDevice
 import com.unshoo.pixelmusic.data.service.connect.PixelMusicNativeConnect
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TvConnectDialog(
     onDismiss: () -> Unit
@@ -195,9 +197,8 @@ fun TvConnectDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(12.dp),
-                            strokeWidth = 2.dp,
+                        LoadingIndicator(
+                            modifier = Modifier.size(18.dp),
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(

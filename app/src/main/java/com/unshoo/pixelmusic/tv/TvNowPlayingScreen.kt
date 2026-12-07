@@ -7,7 +7,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -36,6 +38,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -74,6 +77,7 @@ import com.unshoo.pixelmusic.presentation.components.WavySliderExpressive
 import com.unshoo.pixelmusic.presentation.viewmodel.PlayerViewModel
 import com.unshoo.pixelmusic.utils.formatDuration
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TvNowPlayingScreen(
     playerViewModel: PlayerViewModel,
@@ -413,12 +417,19 @@ fun TvNowPlayingScreen(
                         onClick = { playerViewModel.previousSong() }
                     )
 
+                    val playPauseCorner by animateDpAsState(
+                        targetValue = if (stableState.isPlaying) 34.dp else 20.dp,
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        label = "tvPlayPauseShape"
+                    )
                     TvIconButton(
                         iconRes = if (stableState.isPlaying) R.drawable.rounded_pause_filled_24
                         else R.drawable.rounded_play_arrow_filled_24,
                         contentDescription = if (stableState.isPlaying) "Pause" else "Play",
                         size = 68.dp,
                         iconSize = 34.dp,
+                        shape = RoundedCornerShape(playPauseCorner),
+                        primaryFocus = true,
                         onClick = { playerViewModel.playPause() }
                     )
 

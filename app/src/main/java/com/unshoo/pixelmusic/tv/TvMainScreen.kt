@@ -1,6 +1,7 @@
 package com.unshoo.pixelmusic.tv
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,6 +74,7 @@ enum class TvDestination(
     SETTINGS(R.string.tv_nav_settings, R.drawable.rounded_settings_24)
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TvMainScreen(
     playerViewModel: PlayerViewModel,
@@ -212,6 +215,11 @@ fun TvMainScreen(
                 ) {
                     TvDestination.entries.forEach { destination ->
                         val isSelected = currentDestination == destination
+                        val navCorner by animateDpAsState(
+                            targetValue = if (isSelected) 28.dp else 16.dp,
+                            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                            label = "tvNavCorner"
+                        )
 
                         TvFocusableBox(
                             onClick = {
@@ -219,7 +227,7 @@ fun TvMainScreen(
                                 currentSubScreen = TvSubScreen.None
                             },
                             modifier = Modifier.size(66.dp),
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(navCorner),
                             focusedScale = 1.10f,
                             focusedBorderColor = MaterialTheme.colorScheme.primary
                         ) { isFocused ->

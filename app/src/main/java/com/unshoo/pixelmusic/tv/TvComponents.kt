@@ -1,9 +1,10 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.unshoo.pixelmusic.tv
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,8 +24,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +69,7 @@ import com.unshoo.pixelmusic.utils.formatDuration
  * Universal D-pad focusable container for Android TV / Google TV.
  * Provides smooth scaling, border highlighting, and hardware Enter/D-Pad OK click handling.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TvFocusableBox(
     onClick: () -> Unit,
@@ -81,14 +84,15 @@ fun TvFocusableBox(
     content: @Composable BoxScope.(isFocused: Boolean) -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val motionScheme = MaterialTheme.motionScheme
     val scale by animateFloatAsState(
         targetValue = if (isFocused) focusedScale else 1.0f,
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = motionScheme.fastSpatialSpec(),
         label = "tvFocusScale"
     )
     val borderColor by animateColorAsState(
         targetValue = if (isFocused) focusedBorderColor else unfocusedBorderColor,
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = motionScheme.fastEffectsSpec(),
         label = "tvFocusBorder"
     )
 
@@ -134,6 +138,7 @@ fun TvFocusableBox(
 /**
  * TV Control Button for Player and Navigation actions.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TvIconButton(
     @DrawableRes iconRes: Int,
@@ -142,6 +147,7 @@ fun TvIconButton(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
     iconSize: Dp = 28.dp,
+    shape: Shape = CircleShape,
     isActive: Boolean = false,
     focusRequester: FocusRequester? = null,
     primaryFocus: Boolean = false
@@ -149,22 +155,33 @@ fun TvIconButton(
     TvFocusableBox(
         onClick = onClick,
         modifier = modifier.size(size),
-        shape = CircleShape,
+        shape = shape,
         focusedScale = 1.15f,
         focusRequester = focusRequester,
         borderWidth = 3.dp,
         focusedBorderColor = MaterialTheme.colorScheme.primary
     ) { isFocused ->
-        val bgColor = when {
-            isFocused -> MaterialTheme.colorScheme.primary
-            isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-        }
-        val iconColor = when {
-            isFocused -> MaterialTheme.colorScheme.onPrimary
-            isActive -> MaterialTheme.colorScheme.primary
-            else -> MaterialTheme.colorScheme.onSurface
-        }
+        val motionScheme = MaterialTheme.motionScheme
+        val bgColor by animateColorAsState(
+            targetValue = when {
+                isFocused -> MaterialTheme.colorScheme.primary
+                primaryFocus -> MaterialTheme.colorScheme.primaryContainer
+                isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            },
+            animationSpec = motionScheme.fastEffectsSpec(),
+            label = "tvIconBtnBg"
+        )
+        val iconColor by animateColorAsState(
+            targetValue = when {
+                isFocused -> MaterialTheme.colorScheme.onPrimary
+                primaryFocus -> MaterialTheme.colorScheme.onPrimaryContainer
+                isActive -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurface
+            },
+            animationSpec = motionScheme.fastEffectsSpec(),
+            label = "tvIconBtnTint"
+        )
 
         Box(
             modifier = Modifier
@@ -349,10 +366,9 @@ fun TvTrackCard(
                             .background(Color.Black.copy(alpha = 0.6f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 2.dp
+                        LoadingIndicator(
+                            modifier = Modifier.size(28.dp),
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }

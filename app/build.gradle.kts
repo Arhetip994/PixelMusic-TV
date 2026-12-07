@@ -104,8 +104,10 @@ android {
         }
 
         release {
-            if (hasReleaseSigningConfig) {
-                signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasReleaseSigningConfig) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
             isMinifyEnabled = true
             isShrinkResources = true
@@ -330,4 +332,19 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+tasks.configureEach {
+    if (name.startsWith("merge") && (name.endsWith("ArtProfile") || name.endsWith("StartupProfile"))) {
+        doLast {
+            outputs.files.files.forEach { file ->
+                if (file.isFile && (file.name == "baseline-prof.txt" || file.name == "startup-prof.txt")) {
+                    val content = file.readText(Charsets.UTF_8)
+                    if (content.contains('\uFEFF')) {
+                        file.writeText(content.replace("\uFEFF", ""), Charsets.UTF_8)
+                    }
+                }
+            }
+        }
+    }
 }

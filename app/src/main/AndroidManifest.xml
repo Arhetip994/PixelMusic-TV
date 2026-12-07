@@ -91,7 +91,7 @@
             android:exported="true"
             android:banner="@drawable/tv_banner"
             android:icon="@mipmap/ic_launcher"
-            android:label="@string/app_name"
+            android:label="Pixel Music TV Beta"
             android:theme="@style/Theme.PixelPlayer"
             android:launchMode="singleTop"
             android:screenOrientation="landscape"

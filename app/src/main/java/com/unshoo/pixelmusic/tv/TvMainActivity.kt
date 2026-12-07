@@ -136,21 +136,60 @@ class TvMainActivity : ComponentActivity() {
                 "NEXT" -> playerViewModel.nextSong()
                 "PREV", "PREVIOUS" -> playerViewModel.previousSong()
                 "SEEK" -> cmd.value.toLongOrNull()?.let { playerViewModel.seekTo(it) }
-                "PLAY_QUERY", "TRANSFER", "SEARCH" -> {
-                    val query = cmd.value.trim()
-                    if (query.isNotEmpty()) {
+                "PLAY_QUERY", "TRANSFER", "SEARCH", "PLAY_TRACK", "PLAY_ID" -> {
+                    val raw = cmd.value.trim()
+                    if (raw.isNotEmpty()) {
                         lifecycleScope.launch {
                             try {
-                                val results = innerTubeParser.searchSongs(query)
-                                val firstTrack = results.firstOrNull()
-                                if (firstTrack != null) {
-                                    val playable = innerTubeParser.resolvePlayableSong(firstTrack)
-                                    if (playable != null) {
-                                        playerViewModel.playSongs(listOf(playable), playable)
+                                var playable: com.unshoo.pixelmusic.data.model.Song? = null
+                                var directQuery = raw
+                                if (raw.startsWith("{") && raw.endsWith("}")) {
+                                    try {
+                                        val obj = org.json.JSONObject(raw)
+                                        val rawId = obj.optString("id").takeIf { it.isNotBlank() }
+                                            ?: obj.optString("uri").takeIf { it.isNotBlank() }
+                                        val videoId = rawId?.let { innerTubeParser.extractVideoId(it) ?: it.trim().removePrefix("youtube:track:").removePrefix("yt_") }
+                                        val title = obj.optString("title")
+                                        val artist = obj.optString("artist")
+                                        val thumb = obj.optString("thumb").takeIf { it.isNotBlank() }
+                                        directQuery = obj.optString("query", raw)
+                                        if (!videoId.isNullOrBlank()) {
+                                            playable = innerTubeParser.resolvePlayableSongFromUrl(
+                                                url = videoId,
+                                                defaultTitle = title,
+                                                defaultArtist = artist,
+                                                thumb = thumb
+                                            )
+                                        }
+                                    } catch (e: Exception) {
+                                        android.util.Log.w("TvMainActivity", "Failed to parse JSON track payload: $raw", e)
                                     }
                                 }
+
+                                if (playable == null) {
+                                    val directId = innerTubeParser.extractVideoId(raw)
+                                    if (directId != null && directId.length == 11) {
+                                        playable = innerTubeParser.resolvePlayableSongFromUrl(
+                                            url = directId,
+                                            defaultTitle = "",
+                                            defaultArtist = ""
+                                        )
+                                    }
+                                }
+
+                                if (playable == null) {
+                                    val results = innerTubeParser.searchSongs(directQuery)
+                                    val firstTrack = results.firstOrNull()
+                                    if (firstTrack != null) {
+                                        playable = innerTubeParser.resolvePlayableSong(firstTrack)
+                                    }
+                                }
+
+                                if (playable != null) {
+                                    playerViewModel.playSongs(listOf(playable), playable)
+                                }
                             } catch (e: Exception) {
-                                android.util.Log.e("TvMainActivity", "Failed to play remote track: $query", e)
+                                android.util.Log.e("TvMainActivity", "Failed to play remote track: $raw", e)
                             }
                         }
                     }

@@ -82,7 +82,12 @@ class InnerTubeParser @Inject constructor(
 
         fun extractVideoIdStatic(input: String): String? {
             val trimmed = input.trim()
-            if (trimmed.length == 11 && !trimmed.contains("/") && !trimmed.contains("?")) {
+                .removePrefix("youtube:track:")
+                .removePrefix("youtube_")
+                .removePrefix("yt_")
+                .removePrefix("mono_yt_")
+                .removePrefix("mono_")
+            if (trimmed.length == 11 && !trimmed.contains("/") && !trimmed.contains("?") && !trimmed.contains(":")) {
                 return trimmed
             }
             val matcher = VIDEO_REGEX.matcher(trimmed)
